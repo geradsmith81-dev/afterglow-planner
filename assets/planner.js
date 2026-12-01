@@ -334,13 +334,17 @@ function drawPano(S, i) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const all = S.focus === 'all';
   const span = all ? 360 : (W < 520 ? 110 : 150);
-  const center = all ? 180 : d[S.focus + '_az'][i];
+  // the followed body: where it is now, or - while it is hidden - where it next comes over the skyline
+  const fol = all ? null : focusPoint(d, S.focus, i);
+  const center = all ? 180 : fol.az;
   let hmin = 90, hmax = -90;
   for (let a = center - span / 2; a <= center + span / 2; a += d.hz_step) {
     const h = hzAt(d, a); hmin = Math.min(hmin, h); hmax = Math.max(hmax, h);
   }
-  const yMin = Math.min(-2, Math.floor(hmin - 1));
-  const yMax = Math.max(14, Math.ceil(hmax + 8));
+  // low enough to show a body that never clears the skyline today at its closest approach
+  const yMin = Math.min(-2, Math.floor(hmin - 1), fol && fol.how === 'never' && fol.alt > -25 ? Math.floor(fol.alt - 3) : 0);
+  // tall enough for the skyline and for the followed body itself, so it is always in the picture
+  const yMax = Math.min(92, Math.max(14, Math.ceil(hmax + 8), fol && fol.up ? Math.ceil(fol.alt + 9) : -90));
   const bottom = 18;
   const X = (a) => W / 2 + ((((a - center) % 360) + 540) % 360 - 180) / span * W;
   const Y = (alt) => H - bottom - (alt - yMin) / (yMax - yMin) * (H - bottom - 6);
@@ -409,7 +413,7 @@ function drawPano(S, i) {
       const x = X(az[k]); if (x < 0 || x > W) continue;
       const y = Y(alt[k]);
       g.beginPath(); g.arc(x, y, 2.2, 0, 2 * Math.PI); g.fill();
-      if (b === 'sun' || S.focus === 'moon') g.fillText(fmtTime(d.t0 + k * d.step * 1000, d.tz).slice(0, 2) + 'h', x + 4, Math.max(12, y - 4));
+      if (b === S.focus || (all && b === 'sun')) g.fillText(fmtTime(d.t0 + k * d.step * 1000, d.tz).slice(0, 2) + 'h', x + 4, Math.max(12, y - 4));
     }
   }
   // rise/set marks: a tick on the skyline and a boxed label below it (staggered so they never overlap)
@@ -446,9 +450,43 @@ function drawPano(S, i) {
     g.globalAlpha = 1;
   }
   if (!all) {
-    const b = S.focus, alt = d[b + '_alt'][i];
-    if (alt > yMax) { g.fillStyle = '#fff'; g.fillText(`${b === 'sun' ? 'Sun' : 'Moon'} is higher (${alt.toFixed(0)}°) ↑`, W / 2 - 50, 14); }
+    // caption: what the view is centred on
+    const name = S.focus === 'sun' ? 'Sun' : 'Moon';
+    const alt = d[S.focus + '_alt'][i];
+    const when = fol.when || (fol.k !== null ? fmtTime(d.t0 + fol.k * d.step * 1000, d.tz) : '');
+    let cap;
+    const low = name.toLowerCase();
+    if (fol.up) cap = `${name} ${alt.toFixed(0)}° up · centred on the ${name}`;
+    else if (fol.how === 'next') cap = `${name} hidden now · centred on ${low}rise ${when}`;
+    else if (fol.how === 'last') cap = `${name} hidden now · centred on ${low}set ${when}`;
+    else cap = `${name} below the skyline all day · nearest ${when}`;
+    let fs = 12;
+    g.font = `bold ${fs}px system-ui, sans-serif`;
+    while (g.measureText(cap).width + 10 > W - 4 && fs > 9) { fs -= 1; g.font = `bold ${fs}px system-ui, sans-serif`; }
+    const tw = Math.min(W - 4, g.measureText(cap).width + 10), cx = Math.max(2, (W - tw) / 2);
+    g.fillStyle = 'rgba(11,17,28,0.82)'; g.fillRect(cx, 3, tw, 17);
+    g.fillStyle = S.focus === 'sun' ? '#ffe680' : '#e6f1ff'; g.fillText(cap, cx + 5, 15);
+    g.font = '11px system-ui, sans-serif';
   }
+}
+
+// Where the horizon view centres for the followed body.  Up (any part of the disc above the skyline): its
+// position now.  Hidden: the next moment today it clears the skyline, else the last moment it was up.
+function focusPoint(d, b, i) {
+  const az = d[b + '_az'], alt = d[b + '_alt'], sd = d[b + '_sd'] || 0;
+  const margin = (k) => alt[k] + sd - hzAt(d, az[k]);
+  // use the exact rise/set line (azimuth and time label) when it is the event found on the minute grid
+  const exact = (k, kind) => {
+    const ln = (d.lines || []).find((l) => l.kind === b + kind);
+    const near = ln && Math.abs(((ln.az - az[k] + 540) % 360) - 180) < 3;
+    return near ? { az: ln.az, when: (ln.label.match(/\d\d:\d\d/) || [''])[0] } : { az: az[k], when: null };
+  };
+  if (margin(i) > 0) return { az: az[i], alt: alt[i], up: true, k: i, how: 'now' };
+  for (let k = i + 1; k < d.n; k++) if (margin(k) > 0) return { ...exact(k, 'rise'), alt: alt[k], up: false, k, how: 'next' };
+  for (let k = i - 1; k >= 0; k--) if (margin(k) > 0) return { ...exact(k, 'set'), alt: alt[k], up: false, k, how: 'last' };
+  let best = 0;                                   // never over the skyline today: its closest approach
+  for (let k = 1; k < d.n; k++) if (margin(k) > margin(best)) best = k;
+  return { az: az[best], alt: alt[best], up: false, k: best, how: 'never', when: null };
 }
 
 // ------------------------------------------------------------------------------------------
