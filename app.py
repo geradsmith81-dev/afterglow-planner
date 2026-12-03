@@ -6,7 +6,7 @@ Run with:  streamlit run app.py
 import html
 import os
 import math
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 import matplotlib.pyplot as plt
@@ -382,7 +382,7 @@ def not_seen_text(r, body, day):
         if body == 'sun':
             txt += ' Daylight still reaches you from the sky, and higher slopes and clouds can still catch the sunlight.'
     else:
-        txt = head + f"It stays below the horizon all day"
+        txt = head + "It stays below the horizon all day"
         txt += ' (polar night).' if body == 'sun' else '.'
         txt += f" At its highest ({when}, {where}) its top edge is {gap:.1f}° below the horizon."
     return txt

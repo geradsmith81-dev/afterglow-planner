@@ -19,7 +19,7 @@ from day to day) is about +-1 minute, so the app shows times to the minute.
 """
 import os
 import math
-from datetime import datetime, timedelta, timezone, date as _date
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import numpy as np

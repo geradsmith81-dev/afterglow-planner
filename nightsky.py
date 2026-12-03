@@ -81,7 +81,6 @@ def night_window(lat, lon, elev, day, tz):
     sun_alt, _, _ = astro.positions(obs, 'sun', tt)
     moon_alt, moon_az, moon_dist = astro.positions(obs, 'moon', tt)
     illum = np.array([astro.moon_phase(t_)[1] for t_ in tt])
-    dark = [e for e in events if e['key'] in ('dusk_astronomical', 'dawn_astronomical')]
     return dict(start=start, end=end, hours=hours, events=events, sun_alt=np.asarray(sun_alt),
                 moon_alt=np.asarray(moon_alt), moon_az=np.asarray(moon_az), moon_illum=illum,
                 sunset=sunset, sunrise=sunrise,

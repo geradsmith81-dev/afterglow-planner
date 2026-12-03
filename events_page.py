@@ -1,6 +1,5 @@
 """Afterglow - third page: solar and lunar eclipses, meteor showers and comets, with a sky outlook."""
 import html
-import math
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -338,7 +337,6 @@ def render(loc, tz, day, place_label, model, elev, pick_for, profile=None):
             c = dict(c, row=rows_df.loc[c['name']])
             tn = ev.comet_tonight(c, lat, lon, round(elev), win)
             tonight.append(tn)
-            i_m = int(np.argmin(c['mpc']))
             jp = f"{c['jpl_best']:.1f}" if c['jpl_best'] is not None else 'n/a'
             now_rng = f"{c['mpc'][0]:.1f} / {c['jpl'][0]:.1f}" if c['jpl'] else f"{c['mpc'][0]:.1f} / n/a"
             if tn['visible']:

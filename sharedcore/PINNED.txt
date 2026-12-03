@@ -1,0 +1,7 @@
+# Pinned copy of sharedcore. Do not edit the files in this folder: change the master copy
+# (C:\SharedCore), give it a new version, and sync again (tools\sync_into.py).
+package: sharedcore
+version: 1.0.0
+tree-sha256: 51847795248ab2464f74501196bfd7aab9d46c8ac0fb8866845783b7e0312229
+files: 14
+synced: 2026-12-02T16:49:01Z

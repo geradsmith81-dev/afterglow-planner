@@ -32,6 +32,7 @@ Comets
     own prediction, because comet brightness forecasts often disagree by several magnitudes.
 """
 import io
+import logging
 import math
 import os
 import re
@@ -48,7 +49,9 @@ from skyfield.framelib import itrs, ecliptic_J2000_frame
 from skyfield.searchlib import find_discrete
 
 import astro
+from sharedcore.atomic import write_bytes_atomic
 
+log = logging.getLogger('afterglow.events')
 ts, eph, EARTH, SUN, MOON = astro.ts, astro.eph, astro.EARTH, astro.SUN, astro.MOON
 A_E = 6378.137                    # WGS84 equatorial radius, km
 F_E = 1 / 298.257223563
@@ -562,19 +565,26 @@ MIN_ELONG = 25.0          # degrees from the Sun; closer than this a comet is lo
 
 
 def _cached_file(url, name, max_age_h=12):
+    """The file at url, cached for max_age_h hours. The cache is written atomically (finding SA-07): an
+    interrupted write leaves the previous copy or none, never a truncated file that would be served."""
     os.makedirs(CACHE, exist_ok=True)
     p = os.path.join(CACHE, name)
     if os.path.exists(p) and time.time() - os.path.getmtime(p) < max_age_h * 3600:
-        return open(p, 'rb').read()
+        with open(p, 'rb') as f:
+            return f.read()
     try:
         r = _s.get(url, timeout=60)
         r.raise_for_status()
-        open(p, 'wb').write(r.content)
-        return r.content
     except requests.RequestException:
         if os.path.exists(p):
-            return open(p, 'rb').read()
+            with open(p, 'rb') as f:
+                return f.read()
         raise
+    try:
+        write_bytes_atomic(p, r.content)
+    except OSError:
+        log.warning('Could not keep a copy of %s in %s', url, CACHE, exc_info=True)
+    return r.content
 
 
 def horizons_designation(name):

@@ -1,0 +1,38 @@
+UPLOAD THESE FILES (read first)
+
+Upload everything in this folder to the GitHub repository afterglow-planner with "Add file" > "Upload files",
+including the folder "sharedcore", then reboot the app on share.streamlit.io.
+Full steps: "Afterglow update - install steps.txt", part 2.
+
+Changed (11):
+    app.py
+    astro.py
+    desktop.py
+    events.py
+    events_page.py
+    night_page.py
+    nightsky.py
+    places.py
+    planner_component.py
+    terrain.py
+    weather.py
+New (16):
+    app_spec.py
+    sharedcore/PINNED.txt
+    sharedcore/__init__.py
+    sharedcore/appspec.py
+    sharedcore/atomic.py
+    sharedcore/bootstrap.py
+    sharedcore/compat.py
+    sharedcore/desktop.py
+    sharedcore/device.py
+    sharedcore/ics.py
+    sharedcore/integrity.py
+    sharedcore/launcher.py
+    sharedcore/locks.py
+    sharedcore/qr_code.py
+    sharedcore/share_window.pyw
+    sharedcore/ui.py
+Unchanged: the other files (included so the folder is complete).
+
+.streamlit/config.toml: no change in this update. The repository's own .streamlit/config.toml (the same text as "config.toml for GitHub (paste).txt", without the 127.0.0.1 address) stays as it is, so there is nothing to paste.

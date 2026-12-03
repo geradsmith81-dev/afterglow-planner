@@ -20,6 +20,7 @@ buildings are only partly present in the model, so a nearby wood or house can st
 hide the sun when the app says it is visible.
 """
 import io
+import logging
 import math
 import os
 import tempfile
@@ -29,6 +30,8 @@ import numpy as np
 import requests
 from PIL import Image
 
+from sharedcore.atomic import write_bytes_atomic
+
 TILE_URL = "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png"
 CACHE_DIR = os.environ.get('AFTERGLOW_TILE_CACHE') or os.path.join(tempfile.gettempdir(), 'afterglow_tiles')
 R_EARTH = 6371008.8
@@ -37,6 +40,7 @@ K_REFRACTION = 0.13
 BANDS = [(0, 3000, 13, 15.0), (3000, 20000, 11, 50.0), (20000, 70000, 9, 150.0), (70000, 250000, 8, 400.0)]
 
 _session = requests.Session()
+log = logging.getLogger('afterglow.terrain')
 
 
 class TerrainError(RuntimeError):
@@ -47,8 +51,34 @@ def _tile_path(z, x, y):
     return os.path.join(CACHE_DIR, str(z), str(x), f'{y}.png')
 
 
+def _download(z, x, y, p):
+    """Download one tile and keep it in the cache (written atomically, finding SA-08). None if unavailable."""
+    try:
+        r = _session.get(TILE_URL.format(z=z, x=x, y=y), timeout=25)
+    except requests.RequestException:
+        return None
+    if r.status_code != 200:
+        return None
+    try:
+        write_bytes_atomic(p, r.content)
+    except OSError:
+        log.warning('Could not keep elevation tile %s/%s/%s in the cache', z, x, y, exc_info=True)
+    return r.content
+
+
+def _decode(raw):
+    try:
+        return np.asarray(Image.open(io.BytesIO(raw)).convert('RGB'), dtype=np.float32)
+    except (OSError, ValueError, SyntaxError):      # damaged or incomplete PNG (PIL raises these)
+        return None
+
+
 def fetch_tile(z, x, y):
-    """Elevation (m, float32 256x256) of one tile, or None if it cannot be had."""
+    """Elevation (m, float32 256x256) of one tile, or None if it cannot be had.
+
+    A cached tile that cannot be decoded (for example cut short by an old interrupted download) is deleted
+    and downloaded again once, instead of being treated as missing for ever (finding SA-08).
+    """
     n = 2 ** z
     x %= n
     if y < 0 or y >= n:
@@ -61,24 +91,18 @@ def fetch_tile(z, x, y):
                 raw = f.read()
         except OSError:
             raw = None
-    if raw is None:
-        try:
-            r = _session.get(TILE_URL.format(z=z, x=x, y=y), timeout=25)
-            if r.status_code != 200:
-                return None
-            raw = r.content
+    a = _decode(raw) if raw is not None else None
+    if a is None:
+        if raw is not None:
+            log.info('Elevation tile %s/%s/%s in the cache is damaged; downloading it again', z, x, y)
             try:
-                os.makedirs(os.path.dirname(p), exist_ok=True)
-                with open(p, 'wb') as f:
-                    f.write(raw)
+                os.remove(p)
             except OSError:
-                pass
-        except requests.RequestException:
+                log.warning('Could not remove the damaged tile %s', p, exc_info=True)
+        raw = _download(z, x, y, p)
+        a = _decode(raw) if raw is not None else None
+        if a is None:
             return None
-    try:
-        a = np.asarray(Image.open(io.BytesIO(raw)).convert('RGB'), dtype=np.float32)
-    except Exception:
-        return None
     return a[..., 0] * 256.0 + a[..., 1] + a[..., 2] / 256.0 - 32768.0
 
 

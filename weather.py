@@ -12,7 +12,7 @@ Afterglow - weather data from Open-Meteo (https://open-meteo.com, free, no key, 
 Open-Meteo's layers: low = surface to ~3 km, mid = ~3-8 km, high = above ~8 km.
 """
 import math
-from datetime import datetime, timezone
+from datetime import timezone
 
 import numpy as np
 import requests

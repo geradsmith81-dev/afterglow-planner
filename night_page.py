@@ -1,7 +1,7 @@
 """Afterglow - second page: night-sky quality for stargazing and the aurora."""
 import html
 import math
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from zoneinfo import ZoneInfo
 
 import matplotlib.pyplot as plt

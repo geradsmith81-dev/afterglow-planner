@@ -1,5 +1,4 @@
 """Afterglow - time zones and an offline gazetteer (GeoNames cities, via geonamescache)."""
-import math
 from functools import lru_cache
 
 import numpy as np

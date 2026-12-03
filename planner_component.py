@@ -5,7 +5,7 @@ in assets/leaflet.js so no outside script is loaded).  It runs in the app page i
 (isolate_styles=False), which the browser requires for 'Use my location' to work.
 """
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 import numpy as np
